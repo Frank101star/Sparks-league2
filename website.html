@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sparks (DLS) | Commissioner Port</title>
+    <style>
+        :root { --dls-blue: #00d4ff; --dls-dark: #070a10; --dls-card: #12171e; --accent: #00ff88; --admin-gold: #ffeb3b; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--dls-dark); color: white; margin: 0; padding: 10px; }
+        .container { max-width: 900px; margin: 0 auto; }
+        
+        .header { text-align: center; border-bottom: 2px solid var(--dls-blue); margin-bottom: 20px; padding: 10px; position: relative; }
+        h1 { color: var(--dls-blue); text-transform: uppercase; font-style: italic; margin: 0; letter-spacing: 2px; }
+
+        /* Admin Controls - HIDDEN BY DEFAULT */
+        #adminZone { display: none; border: 2px dashed var(--admin-gold); padding: 15px; border-radius: 12px; margin-bottom: 20px; background: rgba(255, 235, 59, 0.05); }
+        
+        .panel { background: var(--dls-card); padding: 15px; border-radius: 12px; border: 1px solid #222; margin-bottom: 15px; }
+        h3 { font-size: 11px; color: var(--dls-blue); text-transform: uppercase; margin-top: 0; border-bottom: 1px solid #333; padding-bottom: 5px; }
+
+        input, select, button { background: #1a212a; color: white; border: 1px solid #333; padding: 10px; border-radius: 6px; }
+        button { background: var(--dls-blue); color: #000; font-weight: bold; cursor: pointer; border: none; transition: 0.3s; }
+        button:hover { opacity: 0.8; }
+        
+        .admin-login-btn { position: absolute; top: 10px; right: 10px; font-size: 10px; background: #333; color: #aaa; }
+
+        table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
+        th { text-align: left; color: #777; padding: 10px; border-bottom: 2px solid #222; }
+        td { padding: 10px; border-bottom: 1px solid #1a212a; }
+        
+        .match-card { background: #0c1016; padding: 12px; border-radius: 8px; margin-bottom: 8px; border-left: 4px solid var(--accent); }
+        .match-score { display: flex; justify-content: space-between; font-weight: bold; }
+        
+        .export-btn { width: 100%; background: var(--accent); color: #000; margin-top: 10px; padding: 15px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h1>⚡ SPARKS (DLS) PORT</h1>
+        <button class="admin-login-btn" onclick="checkAdmin()">ADMIN LOGIN</button>
+    </div>
+
+    <div id="adminZone">
+        <h2 style="color:var(--admin-gold); font-size: 14px; margin-top:0;">COMMISSIONER CONTROL ACTIVE</h2>
+        
+        <div class="panel">
+            <h3>Add New Team</h3>
+            <div style="display:flex; gap:10px;">
+                <input type="text" id="tName" placeholder="Team Name..." style="flex:1;">
+                <button onclick="addTeam()">REGISTER</button>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h3>Update Score Port</h3>
+            <div style="display:flex; gap:5px; flex-wrap:wrap; margin-bottom:10px;">
+                <select id="hSel"></select>
+                <input type="number" id="hG" placeholder="G" style="width:45px;">
+                <span style="padding:10px;">VS</span>
+                <input type="number" id="aG" placeholder="G" style="width:45px;">
+                <select id="aSel"></select>
+            </div>
+            <div style="display:flex; gap:5px;">
+                <input type="text" id="pSc" placeholder="Scorer" style="flex:1;">
+                <input type="text" id="pAs" placeholder="Asst" style="flex:1;">
+                <button onclick="logMatch()" style="background:var(--accent);">SUBMIT RESULT</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="panel">
+        <h3>Live Standings</h3>
+        <table id="leagueTable">
+            <thead>
+                <tr><th>POS</th><th>TEAM</th><th>P</th><th>GD</th><th>PTS</th></tr>
+            </thead>
+            <tbody id="lBody"></tbody>
+        </table>
+        <button class="export-btn" onclick="exportTable()">📸 SHARE TABLE (STATUS)</button>
+    </div>
+
+    <div class="panel">
+        <h3>Recent Match Results</h3>
+        <div id="resultPort"></div>
+    </div>
+</div>
+
+<script>
+    const ADMIN_PASS = "sparks2026"; // CHANGE YOUR PASSWORD HERE
+    let db = JSON.parse(localStorage.getItem('sparksBoss')) || { teams: [], matches: [] };
+
+    function checkAdmin() {
+        let pass = prompt("Enter Commissioner Key:");
+        if(pass === ADMIN_PASS) {
+            document.getElementById('adminZone').style.display = 'block';
+            alert("Access Granted, Commissioner.");
+        } else {
+            alert("Unauthorized Access!");
+        }
+    }
+
+    function save() {
+        localStorage.setItem('sparksBoss', JSON.stringify(db));
+        render();
+    }
+
+    function addTeam() {
+        let n = document.getElementById('tName').value.trim();
+        if(!n) return;
+        db.teams.push({ name: n, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, gd: 0, pts: 0 });
+        document.getElementById('tName').value = '';
+        save();
+    }
+
+    function logMatch() {
+        let hI = document.getElementById('hSel').value;
+        let aI = document.getElementById('aSel').value;
+        let hG = parseInt(document.getElementById('hG').value || 0);
+        let aG = parseInt(document.getElementById('aG').value || 0);
+        
+        if(hI === "" || aI === "" || hI === aI) return alert("Error");
+
+        let hT = db.teams[hI]; let aT = db.teams[aI];
+        hT.p++; aT.p++; hT.gf += hG; hT.ga += aG; aT.gf += aG; aT.ga += hG;
+        hT.gd = hT.gf - hT.ga; aT.gd = aT.gf - aT.ga;
+
+        if(hG > aG) { hT.pts += 3; hT.w++; aT.l++; }
+        else if(aG > hG) { aT.pts += 3; aT.w++; hT.l++; }
+        else { hT.pts += 1; aT.pts += 1; hT.d++; aT.d++; }
+
+        db.matches.unshift({
+            h: hT.name, a: aT.name, hg: hG, ag: aG, 
+            txt: `Scorer: ${document.getElementById('pSc').value || 'N/A'}`
+        });
+        save();
+    }
+
+    function render() {
+        db.teams.sort((a,b) => b.pts - a.pts || b.gd - a.gd);
+        let lB = document.getElementById('lBody');
+        let hS = document.getElementById('hSel');
+        let aS = document.getElementById('aSel');
+        let rP = document.getElementById('resultPort');
+
+        lB.innerHTML = ''; hS.innerHTML = ''; aS.innerHTML = ''; rP.innerHTML = '';
+
+        db.teams.forEach((t, i) => {
+            lB.innerHTML += `<tr><td>${i+1}</td><td><b>${t.name}</b></td><td>${t.p}</td><td>${t.gd}</td><td style="color:var(--dls-blue); font-weight:bold;">${t.pts}</td></tr>`;
+            let opt = `<option value="${db.teams.indexOf(t)}">${t.name}</option>`;
+            hS.innerHTML += opt; aS.innerHTML += opt;
+        });
+
+        db.matches.forEach(m => {
+            rP.innerHTML += `<div class="match-card"><div class="match-score"><span>${m.h}</span><span>${m.hg} - ${m.ag}</span><span>${m.a}</span></div><div style="font-size:10px; color:#555;">${m.txt}</div></div>`;
+        });
+    }
+
+    function exportTable() {
+        alert("Commissioner Tip: Take a screenshot of the table now to share on WhatsApp!");
+        // In a real app, we'd use html2canvas here, but for now, a clean layout is perfect for screenshots.
+    }
+
+    render();
+</script>
+
+</body>
+</html>
